@@ -1,7 +1,7 @@
 package config
 
 import (
-	"log"
+	"fmt"
 	"os"
 
 	"github.com/joho/godotenv"
@@ -11,31 +11,38 @@ type Config struct {
 	Port        string
 	Env         string
 	DatabaseUrl string
+	LogLevel    string
 }
 
-func MustLoad() Config {
+func Load() (Config, error) {
 	if err := godotenv.Load(); err != nil && !os.IsNotExist(err) {
-		log.Fatalf("Failed to load .env: %v", err)
+		return Config{}, fmt.Errorf("load .env: %w", err)
 	}
 
 	port := os.Getenv("PORT")
 	if port == "" {
-		panic("PORT is required.")
+		return Config{}, fmt.Errorf("PORT is required")
 	}
 
 	env := os.Getenv("ENV")
 	if env == "" {
-		panic("ENV is required.")
+		return Config{}, fmt.Errorf("ENV is required")
 	}
 
 	dbUrl := os.Getenv("DATABASE_URL")
 	if dbUrl == "" {
-		panic("DATABASE_URL is required.")
+		return Config{}, fmt.Errorf("DATABASE_URL is required")
+	}
+
+	logLevel := os.Getenv("LOG_LEVEL")
+	if logLevel == "" {
+		logLevel = "INFO"
 	}
 
 	return Config{
 		Port:        port,
 		Env:         env,
 		DatabaseUrl: dbUrl,
-	}
+		LogLevel:    logLevel,
+	}, nil
 }

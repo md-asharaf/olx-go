@@ -3,18 +3,20 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
-	"log"
+	"log/slog"
 	"net/http"
 	"time"
 )
 
 type ProductHandler struct {
-	db *sql.DB
+	db  *sql.DB
+	log *slog.Logger
 }
 
-func NewProductHandler(db *sql.DB) *ProductHandler {
+func NewProductHandler(db *sql.DB, log *slog.Logger) *ProductHandler {
 	return &ProductHandler{
-		db: db,
+		db:  db,
+		log: log,
 	}
 
 }
@@ -40,7 +42,7 @@ func (h ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 		OFFSET 0
 	`)
 	if err != nil {
-		log.Printf("ListProducts db.Query: %v", err)
+		h.log.Error("db.QueryContext", "err", err)
 		http.Error(w, "Failed to query products.", http.StatusInternalServerError)
 		return
 	}
@@ -50,7 +52,7 @@ func (h ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var p product
 		if err := rows.Scan(&p.ID, &p.Title, &p.Description, &p.Price, &p.City, &p.Status, &p.CreatedAt); err != nil {
-			log.Printf("ListProducts rows.Scan: %v", err)
+			h.log.Error("rows.Scan", "err", err)
 			http.Error(w, "Failed to scan product rows.", http.StatusInternalServerError)
 			return
 		}
@@ -58,7 +60,7 @@ func (h ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := rows.Err(); err != nil {
-		log.Printf("ListProducts rows.Err: %v", err)
+		h.log.Error("rows.Err", "err", err)
 		http.Error(w, "Failed to scan product rows.", http.StatusInternalServerError)
 		return
 	}
@@ -78,7 +80,7 @@ func (h ProductHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		WHERE id=$1
 	`, id)
 	if err != nil {
-		log.Printf("DeleteProduct db.Exec: %v", err)
+		h.log.Error("db.ExecContext", "err", err)
 		http.Error(w, "Failed to delete product.", http.StatusInternalServerError)
 		return
 	}

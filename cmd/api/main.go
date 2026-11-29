@@ -1,9 +1,9 @@
 package main
 
 import (
-	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/md-asharaf/olx-go/internal/config"
@@ -12,18 +12,39 @@ import (
 )
 
 func main() {
-	cfg := config.MustLoad()
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		AddSource: true,
+	}))
+
+	cfg, err := config.Load()
+	if err != nil {
+		logger.Error("config.Load", "error", err)
+		os.Exit(1)
+	}
+
+	var level slog.Level
+	if err := level.UnmarshalText([]byte(cfg.LogLevel)); err != nil {
+		logger.Error("invalid log level", "level", cfg.LogLevel, "error", err)
+		os.Exit(1)
+	}
+
+	logHandler := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		AddSource: true,
+		Level:     level,
+	})
+	logger = slog.New(logHandler)
 
 	db, err := db.Connect(cfg.DatabaseUrl)
 	if err != nil {
-		log.Fatalf("db.Connect: %v", err)
+		logger.Error("db.Connect", "error", err)
+		os.Exit(1)
 	}
 
-	fmt.Println("Database Connected.")
-	fmt.Println("Starting Olx Server...")
+	logger.Info("database Connected.")
+	logger.Info("starting Olx Server...")
 	mux := http.NewServeMux()
 
-	productHandler := handlers.NewProductHandler(db)
+	productHandler := handlers.NewProductHandler(db, logger)
 
 	mux.HandleFunc("GET /healthz", handlers.Health)
 	mux.HandleFunc("GET /products", productHandler.List)
@@ -37,8 +58,9 @@ func main() {
 		IdleTimeout:  time.Second * 60,
 	}
 
-	log.Printf("Server is running on port %v", srv.Addr)
+	logger.Info("server is running.", "addr", srv.Addr)
 	if err := srv.ListenAndServe(); err != nil {
-		log.Fatalf("Server failed: %v", err)
+		logger.Error("srv.ListenAndServe", "error", err.Error())
+		os.Exit(1)
 	}
 }

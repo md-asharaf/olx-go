@@ -19,7 +19,10 @@ func main() {
 		log.Fatal("usage: migrate <up | down>")
 	}
 
-	cfg := config.MustLoad()
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("config.Load: %v", err)
+	}
 
 	m, err := migrate.New(
 		"file://migrations",
@@ -39,7 +42,7 @@ func main() {
 			log.Fatalf("m.Down: %v", err)
 		}
 	default:
-		log.Fatalf("unknown argument: %s", args[1])
+		log.Fatalf("Unknown argument: %s", args[1])
 	}
 
 	fmt.Println("Running migrations...")
