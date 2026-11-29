@@ -23,8 +23,11 @@ func main() {
 	fmt.Println("Starting Olx Server...")
 	mux := http.NewServeMux()
 
+	productHandler := handlers.NewProductHandler(db)
+
 	mux.HandleFunc("GET /healthz", handlers.Health)
-	mux.HandleFunc("GET /products", handlers.ListProducts(db))
+	mux.HandleFunc("GET /products", productHandler.List)
+	mux.HandleFunc("DELETE /products/{id}", productHandler.Delete)
 
 	srv := http.Server{
 		Addr:         ":" + cfg.Port,
