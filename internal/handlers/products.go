@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/md-asharaf/olx-go/internal/middlewares"
 )
 
 type ProductHandler struct {
@@ -33,7 +35,7 @@ type product struct {
 
 func (h ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-
+	requestId := middlewares.RequestIdFromContext(ctx)
 	rows, err := h.db.QueryContext(ctx, `
 		SELECT id, title, description, price, city, status, created_at
 		FROM products
@@ -42,7 +44,7 @@ func (h ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 		OFFSET 0
 	`)
 	if err != nil {
-		h.log.Error("db.QueryContext", "err", err)
+		h.log.Error("db.QueryContext", "request_id", requestId, "err", err)
 		http.Error(w, "Failed to query products.", http.StatusInternalServerError)
 		return
 	}
@@ -52,7 +54,7 @@ func (h ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var p product
 		if err := rows.Scan(&p.ID, &p.Title, &p.Description, &p.Price, &p.City, &p.Status, &p.CreatedAt); err != nil {
-			h.log.Error("rows.Scan", "err", err)
+			h.log.Error("rows.Scan", "request_id", requestId, "err", err)
 			http.Error(w, "Failed to scan product rows.", http.StatusInternalServerError)
 			return
 		}
@@ -60,7 +62,7 @@ func (h ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := rows.Err(); err != nil {
-		h.log.Error("rows.Err", "err", err)
+		h.log.Error("rows.Err", "request_id", requestId, "err", err)
 		http.Error(w, "Failed to scan product rows.", http.StatusInternalServerError)
 		return
 	}
@@ -73,6 +75,7 @@ func (h ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 
 func (h ProductHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	requestId := middlewares.RequestIdFromContext(ctx)
 	id := r.PathValue("id")
 
 	_, err := h.db.ExecContext(ctx, `
@@ -80,7 +83,7 @@ func (h ProductHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		WHERE id=$1
 	`, id)
 	if err != nil {
-		h.log.Error("db.ExecContext", "err", err)
+		h.log.Error("db.ExecContext", "request_id", requestId, "err", err)
 		http.Error(w, "Failed to delete product.", http.StatusInternalServerError)
 		return
 	}

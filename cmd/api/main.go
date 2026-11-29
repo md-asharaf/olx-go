@@ -9,6 +9,7 @@ import (
 	"github.com/md-asharaf/olx-go/internal/config"
 	"github.com/md-asharaf/olx-go/internal/db"
 	"github.com/md-asharaf/olx-go/internal/handlers"
+	"github.com/md-asharaf/olx-go/internal/middlewares"
 )
 
 func main() {
@@ -50,9 +51,11 @@ func main() {
 	mux.HandleFunc("GET /products", productHandler.List)
 	mux.HandleFunc("DELETE /products/{id}", productHandler.Delete)
 
+	handler := middlewares.RequestId(mux)
+
 	srv := http.Server{
 		Addr:         ":" + cfg.Port,
-		Handler:      mux,
+		Handler:      handler,
 		ReadTimeout:  time.Second * 10,
 		WriteTimeout: time.Second * 30,
 		IdleTimeout:  time.Second * 60,
