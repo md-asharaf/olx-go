@@ -30,11 +30,15 @@ type product struct {
 }
 
 func (h ProductHandler) List(w http.ResponseWriter, r *http.Request) {
-	rows, err := h.db.Query(`SELECT id, title, description, price, city, status, created_at
-			FROM products
-			ORDER BY created_at DESC
-			LIMIT 10
-			OFFSET 0`)
+	ctx := r.Context()
+
+	rows, err := h.db.QueryContext(ctx, `
+		SELECT id, title, description, price, city, status, created_at
+		FROM products
+		ORDER BY created_at DESC
+		LIMIT 10
+		OFFSET 0
+	`)
 	if err != nil {
 		log.Printf("ListProducts db.Query: %v", err)
 		http.Error(w, "Failed to query products.", http.StatusInternalServerError)
@@ -66,10 +70,13 @@ func (h ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h ProductHandler) Delete(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
 	id := r.PathValue("id")
 
-	_, err := h.db.Exec(`DELETE FROM products
-			WHERE id=$1`, id)
+	_, err := h.db.ExecContext(ctx, `
+		DELETE FROM products
+		WHERE id=$1
+	`, id)
 	if err != nil {
 		log.Printf("DeleteProduct db.Exec: %v", err)
 		http.Error(w, "Failed to delete product.", http.StatusInternalServerError)
