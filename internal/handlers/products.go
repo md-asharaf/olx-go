@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/md-asharaf/olx-go/internal/httpx"
 	"github.com/md-asharaf/olx-go/internal/middlewares"
 )
 
@@ -45,7 +46,7 @@ func (h ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 	`)
 	if err != nil {
 		h.log.Error("db.QueryContext", "request_id", requestId, "err", err)
-		http.Error(w, "Failed to query products.", http.StatusInternalServerError)
+		httpx.Error(w, http.StatusInternalServerError, "Failed to query products.", httpx.CodeInternalServerError)
 		return
 	}
 	defer rows.Close()
@@ -55,7 +56,7 @@ func (h ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 		var p product
 		if err := rows.Scan(&p.ID, &p.Title, &p.Description, &p.Price, &p.City, &p.Status, &p.CreatedAt); err != nil {
 			h.log.Error("rows.Scan", "request_id", requestId, "err", err)
-			http.Error(w, "Failed to scan product rows.", http.StatusInternalServerError)
+			httpx.Error(w, http.StatusInternalServerError, "Failed to scan product rows.", httpx.CodeInternalServerError)
 			return
 		}
 		products = append(products, p)
@@ -63,7 +64,7 @@ func (h ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	if err := rows.Err(); err != nil {
 		h.log.Error("rows.Err", "request_id", requestId, "err", err)
-		http.Error(w, "Failed to scan product rows.", http.StatusInternalServerError)
+		httpx.Error(w, http.StatusInternalServerError, "Failed to scan product rows.", httpx.CodeInternalServerError)
 		return
 	}
 
@@ -84,7 +85,7 @@ func (h ProductHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	`, id)
 	if err != nil {
 		h.log.Error("db.ExecContext", "request_id", requestId, "err", err)
-		http.Error(w, "Failed to delete product.", http.StatusInternalServerError)
+		httpx.Error(w, http.StatusInternalServerError, "Failed to delete product.", httpx.CodeInternalServerError)
 		return
 	}
 
