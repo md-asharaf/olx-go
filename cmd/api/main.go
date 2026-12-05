@@ -50,7 +50,7 @@ func main() {
 	mux.HandleFunc("GET /healthz", handlers.Health)
 	mux.HandleFunc("GET /products", productHandler.List)
 	mux.HandleFunc("DELETE /products/{id}", productHandler.Delete)
-	mux.HandleFunc("POST /products/{id}", productHandler.Create)
+	mux.HandleFunc("POST /products", productHandler.Create)
 
 	handler := middlewares.RequestId(mux)
 

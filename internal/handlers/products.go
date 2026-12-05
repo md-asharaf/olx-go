@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/md-asharaf/olx-go/internal/dto"
 	"github.com/md-asharaf/olx-go/internal/httpx"
 	"github.com/md-asharaf/olx-go/internal/middlewares"
 )
@@ -67,6 +68,8 @@ func (h ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.log.Info("Products fetched", "request_id", requestId, "products_count", len(products))
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 
@@ -88,6 +91,8 @@ func (h ProductHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.log.Info("Product deleted", "request_id", requestId, "product_id", id)
+
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -95,8 +100,8 @@ func (h ProductHandler) Create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	requestId := middlewares.RequestIdFromContext(ctx)
 
-	var product product
-	if err := json.NewDecoder(r.Body).Decode(&product); err != nil {
+	var body dto.CreateProductRequest
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		h.log.Error("json.NewDecoder", "request_id", requestId, "err", err)
 		httpx.Error(w, http.StatusBadRequest, "Invalid body", httpx.CodeMalformedJson)
 		return
@@ -105,20 +110,20 @@ func (h ProductHandler) Create(w http.ResponseWriter, r *http.Request) {
 	row := h.db.QueryRowContext(ctx, `
 		INSERT INTO products (title, description, price, city, status)
 		values ($1, $2, $3, $4, $5)
-		RETURNING id
-	`, product.Title, product.Description, product.Price, product.City, product.Status)
+		RETURNING id, title, created_at
+	`, body.Title, body.Description, body.Price, body.City, body.Status)
 
-	var id string
-	if err := row.Scan(&id); err != nil {
+	var res dto.CreateProductResponse
+	if err := row.Scan(&res.ID, &res.Title, &res.CreatedAt); err != nil {
 		h.log.Error("row.Scan", "request_id", requestId, "err", err)
 		httpx.Error(w, http.StatusInternalServerError, "Failed to create product.", httpx.CodeInternalServerError)
 		return
 	}
 
-	h.log.Info("Product created", "request_id", requestId, "product_id", id)
+	h.log.Info("Product created", "request_id", requestId, "product_id", res.ID)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 
-	json.NewEncoder(w).Encode(map[string]string{"id": id})
+	json.NewEncoder(w).Encode(res)
 }
