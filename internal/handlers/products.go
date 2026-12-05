@@ -3,6 +3,7 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"time"
@@ -45,8 +46,8 @@ func (h ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 		OFFSET 0
 	`)
 	if err != nil {
-		h.log.Error("db.QueryContext", "request_id", requestId, "err", err)
-		httpx.Error(w, http.StatusInternalServerError, "Failed to query products.", httpx.CodeInternalServerError)
+		h.log.Error("db.QueryContext", "request_id", requestId, "error", err)
+		httpx.Error(w, http.StatusInternalServerError, "Failed to query products.", httpx.CodeInternalServerError, "")
 		return
 	}
 	defer rows.Close()
@@ -55,16 +56,16 @@ func (h ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var p product
 		if err := rows.Scan(&p.ID, &p.Title, &p.Description, &p.Price, &p.City, &p.Status, &p.CreatedAt); err != nil {
-			h.log.Error("rows.Scan", "request_id", requestId, "err", err)
-			httpx.Error(w, http.StatusInternalServerError, "Failed to scan product rows.", httpx.CodeInternalServerError)
+			h.log.Error("rows.Scan", "request_id", requestId, "error", err)
+			httpx.Error(w, http.StatusInternalServerError, "Failed to scan product rows.", httpx.CodeInternalServerError, "")
 			return
 		}
 		products = append(products, p)
 	}
 
 	if err := rows.Err(); err != nil {
-		h.log.Error("rows.Err", "request_id", requestId, "err", err)
-		httpx.Error(w, http.StatusInternalServerError, "Failed to scan product rows.", httpx.CodeInternalServerError)
+		h.log.Error("rows.Err", "request_id", requestId, "error", err)
+		httpx.Error(w, http.StatusInternalServerError, "Failed to scan product rows.", httpx.CodeInternalServerError, "")
 		return
 	}
 
@@ -86,8 +87,8 @@ func (h ProductHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		WHERE id=$1
 	`, id)
 	if err != nil {
-		h.log.Error("db.ExecContext", "request_id", requestId, "err", err)
-		httpx.Error(w, http.StatusInternalServerError, "Failed to delete product.", httpx.CodeInternalServerError)
+		h.log.Error("db.ExecContext", "request_id", requestId, "error", err)
+		httpx.Error(w, http.StatusInternalServerError, "Failed to delete product.", httpx.CodeInternalServerError, "")
 		return
 	}
 
@@ -102,8 +103,16 @@ func (h ProductHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	var body dto.CreateProductRequest
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		h.log.Error("json.NewDecoder", "request_id", requestId, "err", err)
-		httpx.Error(w, http.StatusBadRequest, "Invalid body", httpx.CodeMalformedJson)
+		h.log.Error("json.NewDecoder", "request_id", requestId, "error", err)
+		httpx.Error(w, http.StatusBadRequest, "Invalid body", httpx.CodeMalformedJson, "")
+		return
+	}
+
+	if err := body.Validate(); err != nil {
+		var verr *dto.ValidationError
+		errors.As(err, &verr)
+		h.log.Error("body.Validate", "request_id", requestId, "error", err)
+		httpx.Error(w, http.StatusUnprocessableEntity, err.Error(), httpx.CodeValidationFailed, verr.Field)
 		return
 	}
 
@@ -115,8 +124,8 @@ func (h ProductHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	var res dto.CreateProductResponse
 	if err := row.Scan(&res.ID, &res.Title, &res.CreatedAt); err != nil {
-		h.log.Error("row.Scan", "request_id", requestId, "err", err)
-		httpx.Error(w, http.StatusInternalServerError, "Failed to create product.", httpx.CodeInternalServerError)
+		h.log.Error("row.Scan", "request_id", requestId, "error", err)
+		httpx.Error(w, http.StatusInternalServerError, "Failed to create product.", httpx.CodeInternalServerError, "")
 		return
 	}
 
