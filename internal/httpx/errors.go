@@ -11,6 +11,7 @@ const (
 	CodeInvalidId           Code = "INVALID_ID"
 	CodeInternalServerError Code = "INTERNAL_SERVER_ERROR"
 	CodeValidationFailed    Code = "VALIDATION_FAILED"
+	CodeMalformedJson       Code = "MALFORMED_JSON"
 )
 
 type error struct {

@@ -21,14 +21,13 @@ func NewProductHandler(db *sql.DB, log *slog.Logger) *ProductHandler {
 		db:  db,
 		log: log,
 	}
-
 }
 
 type product struct {
 	ID          string    `json:"id"`
 	Title       string    `json:"title"`
 	Description string    `json:"description"`
-	Price       string    `json:"price"`
+	Price       int64     `json:"price"`
 	City        string    `json:"city"`
 	Status      string    `json:"status"`
 	CreatedAt   time.Time `json:"created_at"`
@@ -90,4 +89,36 @@ func (h ProductHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h ProductHandler) Create(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	requestId := middlewares.RequestIdFromContext(ctx)
+
+	var product product
+	if err := json.NewDecoder(r.Body).Decode(&product); err != nil {
+		h.log.Error("json.NewDecoder", "request_id", requestId, "err", err)
+		httpx.Error(w, http.StatusBadRequest, "Invalid body", httpx.CodeMalformedJson)
+		return
+	}
+
+	row := h.db.QueryRowContext(ctx, `
+		INSERT INTO products (title, description, price, city, status)
+		values ($1, $2, $3, $4, $5)
+		RETURNING id
+	`, product.Title, product.Description, product.Price, product.City, product.Status)
+
+	var id string
+	if err := row.Scan(&id); err != nil {
+		h.log.Error("row.Scan", "request_id", requestId, "err", err)
+		httpx.Error(w, http.StatusInternalServerError, "Failed to create product.", httpx.CodeInternalServerError)
+		return
+	}
+
+	h.log.Info("Product created", "request_id", requestId, "product_id", id)
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+
+	json.NewEncoder(w).Encode(map[string]string{"id": id})
 }
